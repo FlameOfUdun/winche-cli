@@ -69,6 +69,12 @@ public class ReportedFixesTests : IDisposable
         Assert.Null(sent["secretKey"]);
         Assert.Contains("the project now uses the new location", output);
 
+        // A folder in the bucket is sent as given (the server picks the project's own for its own credentials).
+        moved = false;
+        (exit, _, err) = await Run(console, "storage:move", "--bucket", "crm-files", "--region", "eu-west-2", "--folder", "shared/crm", "--yes");
+        Assert.True(exit == 0, err);
+        Assert.Equal("shared/crm", console.Requests.Last(r => r.Path.EndsWith("/files/move")).Body is { } body ? (string?)JsonNode.Parse(body)!["location"]!["s3"]!["folder"] : null);
+
         // With an access key, its secret is still needed.
         moved = false;
         (exit, _, err) = await Run(console, "storage:move", "--bucket", "crm-files", "--region", "eu-west-2", "--access-key", "AKIA1", "--yes");

@@ -87,7 +87,8 @@ internal static partial class CliApp
           storage:move         Where files are kept; --bucket/--region/--service-url/--access-key (WINCHE_SECRET: the
                                secret key, or --ref aws-ssm:/app/bucket-key) or --to server copies them there, then
                                switches; an AWS bucket without --access-key uses the server's own AWS permissions
-                               (server admins); --finish, --cancel
+                               (server admins) and the project's own folder in it; --folder: a folder in a bucket
+                               with its own key; --finish, --cancel
           data:move            Where the project's database is; --db-name/--db-host/… moves it; --finish [--keep-old]
           logs                 The project's logs (--product database|storage, --level, --search, --since 1h,
                                --limit; -f/--follow keeps printing new ones)

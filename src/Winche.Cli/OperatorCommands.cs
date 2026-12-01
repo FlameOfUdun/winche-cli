@@ -566,7 +566,7 @@ internal static partial class CliApp
 
         /// <summary>
         /// <c>winche storage:move</c>: where the project's files are, or a move to an S3-compatible bucket (<c>--bucket</c>,
-        /// <c>--region</c>, <c>--service-url</c>, <c>--access-key</c>, <c>--path-style</c>; the secret key in WINCHE_SECRET)
+        /// <c>--region</c>, <c>--service-url</c>, <c>--access-key</c>, <c>--path-style</c>, <c>--folder</c>; the secret key in WINCHE_SECRET)
         /// or back to the server (<c>--to server</c>). It copies every file, then switches; <c>--finish</c> ends the move
         /// (the old copy is left as it is), <c>--cancel</c> stops one before the switch.
         /// </summary>
@@ -607,7 +607,7 @@ internal static partial class CliApp
                     {
                         bucket = args.Value("bucket") ?? throw new CliException("--bucket: the bucket's name.", 2),
                         region = args.Value("region") ?? "", serviceUrl = args.Value("service-url"), accessKey = args.Value("access-key"),
-                        forcePathStyle = args.Flag("path-style"),
+                        forcePathStyle = args.Flag("path-style"), folder = args.Value("folder"),
                     },
                 };
                 // A secret key goes with an access key; without either, a server admin moves them with the server's own
