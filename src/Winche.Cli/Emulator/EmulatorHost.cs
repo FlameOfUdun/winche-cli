@@ -76,6 +76,9 @@ internal sealed class EmulatorHost : IAsyncDisposable
     private readonly TextWriter _out;
 
     public string BaseUrl { get; }
+
+    /// <summary>Functions' email here: printed and kept, never sent.</summary>
+    internal EmulatorEmail Email { get; private init; } = null!;
     public string ConnectionString { get; }
     public string DataDirectory { get; }
     public bool TemporaryDatabase => _postgres is not null;
@@ -175,6 +178,8 @@ internal sealed class EmulatorHost : IAsyncDisposable
         builder.Services.AddWincheHooks(o => o.ConnectionString = connection);   // webhooks and ready-made actions
         // Functions (JS/TS on Deno), with @winche-technologies/winche-admin acting with the server's rights; callables at /functions/v1/call/{name}.
         var integrity = new EmulatorIntegrity(options.Integrity, output, options.Quiet);
+        var email = new EmulatorEmail(output, options.Quiet);
+        builder.Services.AddSingleton<Winche.Functions.IFunctionEmail>(email);   // email.send: kept here, never sent
         Winche.Functions.ServiceCollectionExtensions.AddWincheFunctions(builder.Services, o =>
         {
             o.ConnectionString = connection;
@@ -237,6 +242,7 @@ internal sealed class EmulatorHost : IAsyncDisposable
         app.UseWincheCaller();
         if (integrity.Mode != "off") app.Use(integrity.Gate);
         integrity.Map(app);
+        email.Map(app);
         await app.InitializeWincheDatabaseAsync();
         app.MapWincheDatabaseWsApi();
         app.MapWincheDatabaseRestApi();
@@ -270,7 +276,7 @@ internal sealed class EmulatorHost : IAsyncDisposable
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         baseUrl = address.Replace("127.0.0.1", "localhost").Replace("[::1]", "localhost").TrimEnd('/');
 
-        var host = new EmulatorHost(app, postgres, tempData, baseUrl, connection, data, output) { ProjectUrl = $"{baseUrl}/projects/{options.ProjectId}", IntegrityMode = integrity.Mode };
+        var host = new EmulatorHost(app, postgres, tempData, baseUrl, connection, data, output) { ProjectUrl = $"{baseUrl}/projects/{options.ProjectId}", IntegrityMode = integrity.Mode, Email = email };
         host.Watch(options.DatabaseRules, WincheDatabaseKeys.RuleEngine);
         host.Watch(options.StorageRules, WincheStorageKeys.RULE_ENGINE_KEY);
         host.Watch(options.AssetsRules, AssetsServiceCollectionExtensions.RulesKey);
@@ -300,6 +306,7 @@ internal sealed class EmulatorHost : IAsyncDisposable
         _out.WriteLine($"  Functions         {ProjectUrl}/functions/v1/call/<name>   (from the functions folder; winche functions init makes one)");
         _out.WriteLine($"  Assets            {ProjectUrl}/assets/v1/channels/<channel>   (the assets folder, on save; winche assets init makes one)");
         _out.WriteLine($"  Realtime          {ProjectUrl.Replace("http", "ws")}/realtime/v1/ws   (lists, channels, presence; realtime.rules)");
+        _out.WriteLine($"  Email             {ProjectUrl}/emulator/v1/emails   (functions' email.send: kept here, never sent)");
         _out.WriteLine($"  Integrity         {IntegrityMode switch { "enforce" => "enforced: requests without a token are refused", "off" => "off", _ => "monitored: tokens read, never required" }}   (any proof gets a token here; --integrity off|monitor|enforce)");
         _out.WriteLine($"  Postgres          {(TemporaryDatabase ? "temporary (gone when the emulator stops)" : "the one you passed with --pg")}");
         _out.WriteLine();

@@ -107,6 +107,26 @@ public sealed class EmulatorTests(PostgresFixture fx) : IDisposable
         Assert.Equal(exempt, Winche.Cli.Emulator.EmulatorIntegrity.Exempt(new Microsoft.AspNetCore.Http.PathString(path), method));
 
     [Fact]
+    public async Task Functions_email_is_kept_in_the_emulators_outbox_and_never_sent()
+    {
+        var log = new StringWriter();
+        await using var host = await Start(log);
+        var outbox = host.Email;
+        var id = await outbox.SendAsync(new Winche.Functions.FunctionEmailMessage(["ann@example.com"], "Your report", "Hi", "<p>Hi</p>", "team@example.com", "Clinic"), default);
+        Assert.False(string.IsNullOrEmpty(id));
+        Assert.Contains("ann@example.com", log.ToString());
+        Assert.Contains("Your report", log.ToString());
+
+        using var client = As(host, null);
+        var listed = JsonNode.Parse(await client.GetStringAsync("/emulator/v1/emails"))!["emails"]!.AsArray();
+        var one = Assert.Single(listed)!;
+        Assert.Equal(("ann@example.com", "Your report", "<p>Hi</p>", "Clinic"),
+            (one["to"]![0]!.GetValue<string>(), one["subject"]!.GetValue<string>(), one["html"]!.GetValue<string>(), one["fromName"]!.GetValue<string>()));
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync("/emulator/v1/emails")).StatusCode);
+        Assert.Empty(JsonNode.Parse(await client.GetStringAsync("/emulator/v1/emails"))!["emails"]!.AsArray());
+    }
+
+    [Fact]
     public async Task Rules_from_the_file_guard_requests_and_reload_on_save()
     {
         var rules = File("database.rules", "match users/{uid} {\n  allow read, write: if request.auth.uid == uid;\n}\n");

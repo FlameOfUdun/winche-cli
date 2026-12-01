@@ -492,6 +492,7 @@ Winche emulator is running — rules from database.rules, storage.rules, reloade
   Storage           http://localhost:9090/projects/demo/files/v1
   Auth              http://localhost:9090/projects/demo/auth/v1   (sign up, sign in, anonymous; or `winche emulators token <uid>`)
   Functions         http://localhost:9090/projects/demo/functions/v1/call/<name>   (from the functions folder; winche functions init makes one)
+  Email             http://localhost:9090/projects/demo/emulator/v1/emails   (functions' email.send: kept here, never sent)
   Integrity         monitored: tokens read, never required   (any proof gets a token here; --integrity off|monitor|enforce)
   Postgres          temporary (gone when the emulator stops)
 
@@ -502,6 +503,9 @@ Winche emulator is running — rules from database.rules, storage.rules, reloade
 14:02:12 GET    /documents/v1/users/u1 as u2 → 403  ← denied by the rules
 14:02:30 ↻ database.rules reloaded
 ```
+
+**Email** from functions (`email.send`) is never sent: each one is printed and kept at `/emulator/v1/emails` (GET
+lists the latest 200, DELETE empties it), so a test can check what went out.
 
 **Integrity** works as on a server, except that any proof gets a token: any app id, any provider (App Attest, Play
 Integrity, the browser check) and any debug token (a simulator's `WincheDebugIntegrity("wdt_local")` is enough). The
