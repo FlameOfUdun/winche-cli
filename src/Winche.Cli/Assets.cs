@@ -213,7 +213,7 @@ internal static partial class CliApp
             if (sending.Count > 0)
             {
                 env.Out.WriteLine($"Sending {sending.Count} new file{(sending.Count == 1 ? "" : "s")} ({AssetsFolder.Size(sending.Sum(e => e.Size))})…");
-                using var slow = new HttpClient(env.Http, disposeHandler: false) { Timeout = TimeSpan.FromHours(2) };
+                using var slow = CliApp.Client(env.Http, TimeSpan.FromHours(2));
                 var uploads = client.Through(slow);
                 foreach (var e in sending)
                 {

@@ -27,10 +27,12 @@ public class ReportedFixesTests : IDisposable
     private sealed class FakeConsole(Func<HttpMethod, string, string?, (HttpStatusCode, string)> answer) : HttpMessageHandler
     {
         public List<(HttpMethod Method, string Path, string? Body)> Requests { get; } = [];
+        public List<string> UserAgents { get; } = [];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct);
             Requests.Add((request.Method, request.RequestUri!.PathAndQuery, body));
+            UserAgents.Add(request.Headers.UserAgent.ToString());
             var (status, text) = answer(request.Method, request.RequestUri.PathAndQuery, body);
             return new HttpResponseMessage(status) { Content = new StringContent(text, Encoding.UTF8, "application/json") };
         }
@@ -80,6 +82,18 @@ public class ReportedFixesTests : IDisposable
         (exit, _, err) = await Run(console, "storage:move", "--bucket", "crm-files", "--region", "eu-west-2", "--access-key", "AKIA1", "--yes");
         Assert.NotEqual(0, exit);
         Assert.Contains("WINCHE_SECRET", err);
+    }
+
+    [Fact]
+    public async Task Every_request_says_it_comes_from_the_winche_cli()
+    {
+        // Firewalls in front of a server (AWS WAF's common rules) refuse requests with no User-Agent.
+        var console = new FakeConsole((_, path, _) => path == "/console/v1/projects"
+            ? (HttpStatusCode.OK, """{ "available": true, "current": null, "projects": [], "archived": [] }""") : (HttpStatusCode.NotFound, "{}"));
+        var (exit, _, err) = await Run(console, "projects", "--console", "https://platform.example.com");
+        Assert.True(exit == 0, err);
+        Assert.NotEmpty(console.UserAgents);
+        Assert.All(console.UserAgents, ua => Assert.Matches(@"^winche-cli/\d+\.\d+\.\d+", ua));
     }
 
     [Fact]

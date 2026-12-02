@@ -189,6 +189,21 @@ internal static partial class CliApp
           --version            Show the version
         """;
 
+    /// <summary>
+    /// "winche-cli/3.5.2": what the CLI calls itself in User-Agent (firewalls in front of a server, such as AWS WAF's
+    /// common rules, refuse requests without one).
+    /// </summary>
+    internal static readonly string UserAgent = "winche-cli/" + (typeof(CliApp).Assembly
+        .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0");
+
+    /// <summary>An HTTP client over the CLI's handler, saying it's the CLI.</summary>
+    internal static HttpClient Client(HttpMessageHandler handler, TimeSpan timeout)
+    {
+        var client = new HttpClient(handler, disposeHandler: false) { Timeout = timeout };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        return client;
+    }
+
     public static async Task<int> RunAsync(string[] args, CliEnvironment env, CancellationToken ct = default)
     {
         try
@@ -206,7 +221,7 @@ internal static partial class CliApp
                 return a.Positional.Count == 0 && !a.Flag("help") ? 2 : 0;
             }
 
-            using var http = new HttpClient(env.Http, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(60) };
+            using var http = Client(env.Http, TimeSpan.FromSeconds(60));
             var command = string.Join(' ', a.Positional.Take(
                 a.Positional[0] is "rules" or "emulators" or "functions" or "indexes" or "settings" or "2fa" or "assets" or "pages" ? 2
                 : a.Positional[0] == "server" ? (a.Positional.ElementAtOrDefault(1) == "settings" ? 3 : 2) : 1));
